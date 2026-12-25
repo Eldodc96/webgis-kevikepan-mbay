@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peta Kerusakan Bangunan Kevikepan Mbay</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="css/gaya.css">
+</head>
+<body>
+<div id="beranda">
+  <aside id="daftar">
+    <header>
+      <h1>Peta Kerusakan Bangunan Kevikepan Mbay</h1>
+      <p id="ringkas"></p>
+    </header>
+    <div class="saring">
+      <label class="sr" for="cari">Cari lokasi</label>
+      <input id="cari" type="search" placeholder="Cari gereja atau sekolah">
+      <div id="jenis" role="group" aria-label="Jenis lokasi"></div>
+    </div>
+    <ul id="lokasi"></ul>
+  </aside>
+  <main id="peta" aria-label="Peta lokasi"></main>
+</div>
+
+<div id="rinci" hidden>
+  <header class="bar">
+    <button id="kembali" type="button">&larr; Peta</button>
+    <div class="judul"><h2 id="r-nama"></h2><p id="r-ket"></p></div>
+    <nav id="gedung" aria-label="Pilih gedung"></nav>
+  </header>
+  <section id="panggung" aria-label="Bangunan 3D">
+    <canvas id="kanvas"></canvas>
+    <div id="titik"></div>
+    <div class="alat">
+      <div class="pilihan" id="a-atap" role="group" aria-label="Tampilan atap">
+        <button type="button" data-v="tampil">Atap</button><button type="button" data-v="tembus">Tembus</button><button type="button" data-v="buka">Tanpa atap</button>
+      </div>
+      <button type="button" id="a-foto" aria-pressed="true">Foto</button>
+      <button type="button" id="a-awal">Tampak utuh</button>
+    </div>
+    <div class="tingkat" id="a-tingkat" role="group" aria-label="Tingkat kerusakan"></div>
+    <p id="petunjuk" role="status"></p>
+  </section>
+  <aside id="panel">
+    <div class="tab" role="tablist" id="tab">
+      <button role="tab" type="button" data-t="rusak">Kerusakan</button>
+      <button role="tab" type="button" data-t="rab">RAB</button>
+      <button role="tab" type="button" data-t="cara">Cara perbaikan</button>
+      <button role="tab" type="button" data-t="foto">Foto</button>
+      <button role="tab" type="button" data-t="lapor">Lapor</button>
+    </div>
+    <div id="isi" role="tabpanel" tabindex="-1"></div>
+  </aside>
+</div>
+
+<dialog id="lampu" aria-label="Foto">
+  <img id="l-img" alt="">
+  <p id="l-ket"></p>
+  <button type="button" id="l-prev" aria-label="Foto sebelumnya">&lsaquo;</button>
+  <button type="button" id="l-next" aria-label="Foto berikutnya">&rsaquo;</button>
+  <button type="button" id="l-tutup" aria-label="Tutup foto">&times;</button>
+</dialog>
+<div id="cetak"></div>
+<noscript>Peta ini memerlukan JavaScript.</noscript>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="data/data.js"></script>
+<script src="js/bangunan3d.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
