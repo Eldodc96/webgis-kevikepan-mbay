@@ -250,6 +250,7 @@
       kartu.innerHTML = `<button type="button" class="tutup" aria-label="Tutup">&times;</button>${d.f.length ? `<img alt="Foto kerusakan" src="foto/kecil/${d.f[0]}.jpg">` : ""}<h3>${d.no}. ${ops.esc(d.j)}</h3><p>${o.B.length > 1 ? ops.esc(o.B[k.i].n) + ", " : ""}${ops.esc(ops.pendek(o))}. Tingkat ${d.t}, bagian ${ops.esc(d.k).toLowerCase()}, ${ops.ukuran(d)}. Biaya ${ops.biaya(d)}.</p><button type="button" class="tombol kuat">Lihat rincian</button>`;
       kartu.querySelector(".tutup").onclick = () => { kartu.hidden = true; }; kartu.querySelector(".kuat").onclick = () => ops.rusak(k.id, k.i, d.no);
     }
+    window.Penampil3D.kendaliPutar(el, (t) => peta.getCanvasContainer().contains(t) || el.querySelector(".label3d").contains(t), (x, y) => peta.jumpTo({ bearing: peta.getBearing() + x, pitch: Math.max(0, Math.min(peta.getMaxPitch(), peta.getPitch() - y)) }));
     peta.on("click", (e) => { const t = kenaRusak(e.point, matchMedia("(pointer: coarse)").matches ? 20 : 11, true); if (t) { bukaRusak(t); return; } const k = kena(e.point); if (!k) return; if (pilih === k.id || peta.getZoom() > 16) ops.gedung(k.id, k.i); else ops.pilih(k.id); });
     peta.on("mousemove", (e) => (peta.getCanvas().style.cursor = kenaRusak(e.point, 10) || kena(e.point) ? "pointer" : ""));
 

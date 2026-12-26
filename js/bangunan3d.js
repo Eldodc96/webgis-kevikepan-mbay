@@ -14,6 +14,32 @@
     garis: () => new T.LineBasicMaterial({ color: 0x6e5a3c, transparent: true, opacity: 0.55 }),
   };
 
+  /* Memutar tampilan dengan usap dua jari ke samping (trackpad) atau tahan tombol scroll lalu geser.
+     Usap ke atas/bawah tidak disentuh, tetap memperbesar. putar(mendatar, tegak) dalam derajat. */
+  function kendaliPutar(el, milik, putar) {
+    let arah = "", akhir = 0, tekan = null;
+    el.addEventListener("wheel", (e) => {
+      if (e.ctrlKey || !milik(e.target)) return;
+      const k = e.deltaMode === 1 ? 16 : 1, dx = e.deltaX * k, x = Math.abs(dx), y = Math.abs(e.deltaY * k);
+      if (e.timeStamp - akhir > 180) arah = ""; akhir = e.timeStamp; // satu usapan memegang satu arah agar tidak putar sambil zoom
+      if (!arah) arah = x > y ? "x" : "y"; else if (arah === "x" ? y > x * 3 && y > 4 : x > y * 3 && x > 4) arah = arah === "x" ? "y" : "x";
+      if (arah !== "x") return;
+      e.preventDefault(); e.stopPropagation(); if (x) putar(-Math.max(-80, Math.min(80, dx)) * 0.35, 0);
+    }, { capture: true, passive: false });
+    el.addEventListener("mousedown", (e) => { if (e.button === 1 && milik(e.target)) e.preventDefault(); }, true); // cegah gulir otomatis peramban
+    el.addEventListener("pointerdown", (e) => {
+      if (e.button !== 1 || e.pointerType === "touch" || !milik(e.target)) return;
+      e.stopPropagation(); tekan = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing";
+    }, true);
+    el.addEventListener("pointermove", (e) => {
+      if (!tekan) return; if (!(e.buttons & 4)) { lepas(); return; }
+      e.stopPropagation(); putar((e.clientX - tekan[0]) * 0.5, (e.clientY - tekan[1]) * 0.5); tekan = [e.clientX, e.clientY];
+    }, true);
+    const lepas = () => { tekan = null; el.style.cursor = ""; };
+    el.addEventListener("pointerup", (e) => { if (tekan && e.button === 1) { e.stopPropagation(); lepas(); } }, true);
+    el.addEventListener("pointercancel", lepas); el.addEventListener("lostpointercapture", lepas);
+  }
+
   function Penampil(kanvas, lapisan) {
     this.el = kanvas; this.lapisan = lapisan;
     this.r = new T.WebGLRenderer({ canvas: kanvas, antialias: true, alpha: false });
@@ -29,6 +55,11 @@
     this.titik = []; this.modeFoto = true; this.pilih = null; this.onPilih = null; this.onTempat = null;
     this.o.addEventListener("change", () => this.minta());
     new ResizeObserver(() => this.ukur()).observe(kanvas.parentElement);
+    kendaliPutar(kanvas.parentElement, (t) => t === kanvas || lapisan.contains(t), (x, y) => {
+      const v = this.k.position.clone().sub(this.o.target), b = new T.Spherical().setFromVector3(v), d = Math.PI / 180; this._t = (this._t || 0) + 1;
+      b.theta -= x * d; b.phi = Math.max(0.02, Math.min(this.o.maxPolarAngle, b.phi - y * d));
+      this.k.position.copy(this.o.target).add(v.setFromSpherical(b)); this.o.update(); this.minta();
+    });
     let turun = null;
     kanvas.addEventListener("pointerdown", (e) => (turun = [e.clientX, e.clientY]));
     kanvas.addEventListener("pointerup", (e) => {
@@ -413,5 +444,5 @@
   P.tandai = function (c) {
     if (this.tnd) this.g.remove(this.tnd); this.tnd = null; if (c) { this.tnd = new T.Mesh(new T.SphereGeometry(0.18, 20, 14), new T.MeshBasicMaterial({ color: 0x6b3fa0 })); this.tnd.position.set(...c); this.g.add(this.tnd); } this.minta();
   };
-  Penampil.bahan = bahan; window.Penampil3D = Penampil;
+  Penampil.bahan = bahan; Penampil.kendaliPutar = kendaliPutar; window.Penampil3D = Penampil;
 })();

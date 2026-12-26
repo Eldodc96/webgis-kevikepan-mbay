@@ -81,7 +81,7 @@
   const skrip = (src, integrity) => new Promise((ya, tidak) => { const s = document.createElement("script"); s.src = src; if (integrity) { s.integrity = integrity; s.crossOrigin = "anonymous"; } s.onload = ya; s.onerror = () => { s.remove(); tidak(new Error(src)); }; document.head.append(s); });
   async function muatArea() {
     const u = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl", c = document.createElement("link"); c.rel = "stylesheet"; c.href = u + ".css"; c.integrity = "sha256-V2sIX92Uh6ZaGSFTKMHghsB85b9toJtmazgG09AI2uk="; c.crossOrigin = "anonymous"; document.head.prepend(c);
-    await Promise.all([window.maplibregl || skrip(u + ".js", "sha256-vpYzxNhw4m+zfxz+XFp3GBZnEUAD6hYgeseFDY2ordE="), window.AREA || skrip("data/area.js?v=2"), window.TINGGI || skrip("data/tinggi.js?v=1"), window.Peta3D || skrip("js/peta3d.js?v=2")]);
+    await Promise.all([window.maplibregl || skrip(u + ".js", "sha256-vpYzxNhw4m+zfxz+XFp3GBZnEUAD6hYgeseFDY2ordE="), window.AREA || skrip("data/area.js?v=2"), window.TINGGI || skrip("data/tinggi.js?v=1"), window.Peta3D || skrip("js/peta3d.js?v=3")]);
     area = await Peta3D($("#area"), { L0, BT, semua, pendek, esc, rp, ukuran, biaya, awal: tujuan().id, rusak: (id, i, no) => (location.hash = id + "/" + (i + 1) + "/" + no), pilih: (id) => (location.hash = "3d/" + id), gedung: (id, i) => (location.hash = id + (i === null ? "" : "/" + (i + 1))) });
     area.saring(L0.filter(cocok).map((o) => o.id)); if (gayaArea !== "citra") area.gaya(gayaArea);
   }
