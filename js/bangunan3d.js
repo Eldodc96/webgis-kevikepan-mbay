@@ -14,17 +14,27 @@
     garis: () => new T.LineBasicMaterial({ color: 0x6e5a3c, transparent: true, opacity: 0.55 }),
   };
 
-  /* Memutar tampilan dengan usap dua jari ke samping (trackpad) atau tahan tombol scroll lalu geser.
-     Usap ke atas/bawah tidak disentuh, tetap memperbesar. putar(mendatar, tegak) dalam derajat. */
-  function kendaliPutar(el, milik, putar) {
-    let arah = "", akhir = 0, tekan = null;
+  /* Trackpad: usap dua jari memutar ke samping dan ke atas/bawah, cubit memperbesar.
+     Mouse: roda memperbesar, tahan tombol scroll lalu geser memutar.
+     putar(mendatar, tegak) dalam derajat; cubit(besar) bila zoom cubitnya tidak diurus pustaka peta. */
+  function kendaliPutar(el, kanvas, milik, putar, cubit) {
+    let roda = false, akhir = 0, tekan = null;
+    const batas = (v, m) => Math.max(-m, Math.min(m, v));
     el.addEventListener("wheel", (e) => {
-      if (e.ctrlKey || !milik(e.target)) return;
-      const k = e.deltaMode === 1 ? 16 : 1, dx = e.deltaX * k, x = Math.abs(dx), y = Math.abs(e.deltaY * k);
-      if (e.timeStamp - akhir > 180) arah = ""; akhir = e.timeStamp; // satu usapan memegang satu arah agar tidak putar sambil zoom
-      if (!arah) arah = x > y ? "x" : "y"; else if (arah === "x" ? y > x * 3 && y > 4 : x > y * 3 && x > 4) arah = arah === "x" ? "y" : "x";
-      if (arah !== "x") return;
-      e.preventDefault(); e.stopPropagation(); if (x) putar(-Math.max(-80, Math.min(80, dx)) * 0.35, 0);
+      if (!e.isTrusted || !milik(e.target)) return; // yang diteruskan sendiri di bawah tidak diolah lagi
+      if (e.timeStamp - akhir > 180) roda = e.deltaMode === 1 || (!e.deltaX && !!e.wheelDeltaY && e.wheelDeltaY % 120 === 0); // roda mouse melangkah per 120, trackpad halus
+      akhir = e.timeStamp;
+      if (!e.ctrlKey && roda && e.target === kanvas) return;
+      const terus = (d, mode) => kanvas.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: d, deltaMode: mode, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey }));
+      e.preventDefault(); e.stopPropagation();
+      if (e.ctrlKey) {
+        const d = batas(e.deltaY, 25); if (cubit) { cubit(d); return; }
+        for (let i = 0, n = Math.ceil(Math.abs(d) / 3.5); i < n; i++) terus(d / n, 0); return; // dipecah kecil agar pustaka peta mengenalinya sebagai cubit
+      }
+      if (roda) { terus(e.deltaY, e.deltaMode); return; } // penunjuk di atas label: zoom tetap jalan
+      let x = batas(e.deltaX, 80), y = batas(e.deltaY, 80); // getaran kecil pada arah lain diabaikan
+      if (Math.abs(y) < Math.abs(x) * 0.35) y = 0; else if (Math.abs(x) < Math.abs(y) * 0.35) x = 0;
+      putar(-x * 0.35, -y * 0.2);
     }, { capture: true, passive: false });
     el.addEventListener("mousedown", (e) => { if (e.button === 1 && milik(e.target)) e.preventDefault(); }, true); // cegah gulir otomatis peramban
     el.addEventListener("pointerdown", (e) => {
@@ -55,10 +65,13 @@
     this.titik = []; this.modeFoto = true; this.pilih = null; this.onPilih = null; this.onTempat = null;
     this.o.addEventListener("change", () => this.minta());
     new ResizeObserver(() => this.ukur()).observe(kanvas.parentElement);
-    kendaliPutar(kanvas.parentElement, (t) => t === kanvas || lapisan.contains(t), (x, y) => {
+    kendaliPutar(kanvas.parentElement, kanvas, (t) => t === kanvas || lapisan.contains(t), (x, y) => {
       const v = this.k.position.clone().sub(this.o.target), b = new T.Spherical().setFromVector3(v), d = Math.PI / 180; this._t = (this._t || 0) + 1;
       b.theta -= x * d; b.phi = Math.max(0.02, Math.min(this.o.maxPolarAngle, b.phi - y * d));
       this.k.position.copy(this.o.target).add(v.setFromSpherical(b)); this.o.update(); this.minta();
+    }, (d) => {
+      const v = this.k.position.clone().sub(this.o.target); this._t = (this._t || 0) + 1;
+      v.setLength(Math.max(1, Math.min(this.jari ? this.jari * 12 : 1e3, v.length() * Math.exp(d * 0.01)))); this.k.position.copy(this.o.target).add(v); this.o.update(); this.minta();
     });
     let turun = null;
     kanvas.addEventListener("pointerdown", (e) => (turun = [e.clientX, e.clientY]));
