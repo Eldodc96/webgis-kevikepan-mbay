@@ -54,7 +54,7 @@
 
   P.kosong = function () {
     if (this.g) { this.s.remove(this.g); this.g.traverse((x) => { x.geometry && x.geometry.dispose(); x.material && x.material.dispose && x.material.dispose(); }); }
-    this.lapisan.innerHTML = ""; this.titik = []; this.pilih = null; this.tembus = false; this.tnd = null;
+    this.lapisan.innerHTML = ""; this.titik = []; this.nama = []; this.pilih = null; this.tembus = false; this.tnd = null;
   };
 
   /* ---------- pembentuk geometri ---------- */
@@ -113,7 +113,7 @@
       const h = new T.Path(); h.moveTo(a, y); h.lineTo(a, t); h.lineTo(c, t); h.lineTo(c, y); h.closePath(); s.holes.push(h);
     }
     const G = new T.ExtrudeGeometry(s, { depth: tb, bevelEnabled: false }); G.translate(0, 0, -tb / 2); G.applyMatrix4(D.M);
-    const m = new T.Mesh(G, M.dinding); m.castShadow = m.receiveShadow = true; m.userData.dinding = i; g.add(m);
+    const m = new T.Mesh(G, M.dinding); m.castShadow = m.receiveShadow = true; m.userData.dinding = i; m.userData.gd = b; g.add(m);
     g.add(new T.LineSegments(new T.EdgesGeometry(G, 25), M.garis));
     for (const [a, c, y, t, pintu] of isi) {
       const q = new T.BoxGeometry(c - a, t - y, pintu ? 0.05 : 0.03); q.translate((a + c) / 2, (y + t) / 2, 0); q.applyMatrix4(D.M);
@@ -184,19 +184,33 @@
       A.add(bidang([[[9.6, 4.35, 0.9], [22.8, 4.35, 0.9], [22.8, 4.65, 6], [9.6, 4.65, 6]]], M.atap));
       A.add(bidang([[[7.7, 8.7, 50.57], [24.7, 8.7, 50.57], [24.9, 8.3, 54.7], [20.1, 8.1, 56.8], [12.3, 8.1, 56.8], [7.5, 8.3, 54.7]]], M.atap));
     }
-    g.add(A); this.atap = A;
+    g.add(A); this.atap.push(A);
   };
 
-  P.muat = function (b, damages) {
-    this.kosong(); this.b = b;
+  // B: daftar gedung; letak: [timur, selatan, putaran] tiap gedung bila seluruh lokasi ditampilkan
+  P.muat = function (B, letak) {
+    this.kosong(); this.B = B; this.b = B[0]; this.semua = !!letak; this.atap = [];
     const g = (this.g = new T.Group()), M = {}; for (const k in bahan) M[k] = bahan[k]();
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     const ikut = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
-    b.W.forEach((w) => { ikut(w[0], w[1]); ikut(w[2], w[3]); }); b.C.forEach((c) => ikut(c[0], c[1]));
-    this.kotak = { x0, y0, x1, y1 }; const H = Math.max(b.T, ...b.W.map((w) => w[4] || 0));
+    this.kel = B.map((b, i) => {
+      const q = new T.Group(); if (letak) { const [x, z, a] = letak[i]; q.position.set(x, 0, z); q.rotation.y = (a * Math.PI) / 180; }
+      q.updateMatrixWorld(true); g.add(q); const s = (x, y) => { const v = new T.Vector3(x, 0, y).applyMatrix4(q.matrixWorld); ikut(v.x, v.z); };
+      b.W.forEach((w) => { s(w[0], w[1]); s(w[2], w[3]); }); b.C.forEach((c) => s(c[0], c[1])); return q;
+    });
+    this.kotak = { x0, y0, x1, y1 }; const H = Math.max(...B.map((b) => Math.max(b.T, ...b.W.map((w) => w[4] || 0))));
     // tanah
     const R0 = Math.max(x1 - x0, y1 - y0, 10), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const tn = new T.Mesh(new T.CircleGeometry(R0 * 1.7, 48), new T.MeshLambertMaterial({ color: 0xa9b59a })); tn.rotation.x = -Math.PI / 2; tn.position.set(cx, -0.31, cy); tn.receiveShadow = true; g.add(tn);
+    const tn = new T.Mesh(new T.CircleGeometry(R0 * (letak ? 1.15 : 1.7), 64), new T.MeshLambertMaterial({ color: 0xa9b59a })); tn.rotation.x = -Math.PI / 2; tn.position.set(cx, -0.31, cy); tn.receiveShadow = true; g.add(tn);
+    this.kr = []; this.s.add(g); B.forEach((b, i) => this.gedung(b, this.kel[i], M, i));
+    // matahari
+    const L = R0 * 0.9 + H; this.m.position.set(cx - L * 0.7, L * 1.3, cy + L * 0.9); this.m.target.position.set(cx, 0, cy);
+    const sc = this.m.shadow.camera; sc.left = sc.bottom = -L; sc.right = sc.top = L; sc.near = 0.5; sc.far = L * 5; sc.updateProjectionMatrix();
+    this.pusat = new T.Vector3(cx, H * 0.35, cy); this.jari = Math.hypot(x1 - x0, y1 - y0, H) / 2;
+    this.modeAtap(this.modeA || "tampil"); this.awal();
+  };
+
+  P.gedung = function (b, g, M, i) {
     // lantai per bagian gedung + teras
     for (const R of b.R) {
       const [a, c, d, f] = R.r, e = R.e.map((v) => (v > 5 ? 0 : v));
@@ -213,14 +227,13 @@
       const px = q.map((p) => p[0]), pz = q.map((p) => p[1]); const w = Math.max(...px) - Math.min(...px), l = Math.max(...pz) - Math.min(...pz);
       const G = new T.BoxGeometry(Math.max(w, 0.24), z1 - z0, Math.max(l, 0.24)); G.translate((Math.max(...px) + Math.min(...px)) / 2, (z0 + z1) / 2, (Math.max(...pz) + Math.min(...pz)) / 2); g.add(new T.Mesh(G, c === 3 ? M.pintu : M.kaca));
     }
-    if (!b.tanpaAtap) this.atapGedung(b, g, M); else this.atap = null;
-    this.kr = new T.Group(); g.add(this.kr); this.s.add(g);
-    // matahari
-    const L = R0 * 0.9 + H; this.m.position.set(cx - L * 0.7, L * 1.3, cy + L * 0.9); this.m.target.position.set(cx, 0, cy);
-    const sc = this.m.shadow.camera; sc.left = sc.bottom = -L; sc.right = sc.top = L; sc.near = 0.5; sc.far = L * 5; sc.updateProjectionMatrix();
-    this.pusat = new T.Vector3(cx, H * 0.35, cy); this.jari = Math.hypot(x1 - x0, y1 - y0, H) / 2;
-    this.damages = damages; damages.forEach((d) => this.kerusakan(d));
-    this.modeAtap(this.modeA || "tampil"); this.awal();
+    if (!b.tanpaAtap) this.atapGedung(b, g, M);
+    const kr = new T.Group(); g.add(kr); b.D.forEach((d) => this.kerusakan(d, b, kr, g, i));
+    if (this.semua) {
+      const r = b.R[0].r, e = document.createElement("button"); e.type = "button"; e.className = "nama"; e.textContent = b.n; e.title = "Buka " + b.n + " saja";
+      e.onclick = (ev) => { ev.stopPropagation(); this.onGedung && this.onGedung(i); }; this.lapisan.appendChild(e);
+      this.nama.push({ e, ps: new T.Vector3((r[0] + r[2]) / 2, b.T + atapInfo(b, b.R[0]).naik + 1.2, (r[1] + r[3]) / 2).applyMatrix4(g.matrixWorld) });
+    }
   };
 
   P.diTeras = function (b, c) {
@@ -244,8 +257,8 @@
     }
     o.push(P0[P0.length - 1]); return o;
   }
-  P.kerusakan = function (d) {
-    const b = this.b, P0 = d.g.P, w = d.t === "ringan" ? 0.045 : d.t === "sedang" ? 0.07 : 0.1;
+  P.kerusakan = function (d, b, kr, g, gi) {
+    const P0 = d.g.P, w = d.t === "ringan" ? 0.045 : d.t === "sedang" ? 0.07 : 0.1;
     const mt = new T.MeshBasicMaterial({ color: WARNA[d.t], side: T.DoubleSide, transparent: true, opacity: d.v ? 0.45 : 1, polygonOffset: true, polygonOffsetFactor: -2 });
     const md = new T.MeshBasicMaterial({ color: WARNA[d.t], side: T.DoubleSide, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
     const G = new T.Group(); let ps, n;
@@ -268,11 +281,11 @@
         this.pita(G, [...P0, P0[0]].map((p) => new T.Vector3(p[0], hh(p), p[1])), n, 0.05, mt);
       } else { const q = new T.BoxGeometry(0.34, pl ? 0.1 : h * 1.9, 0.34); q.translate(c[0], pl ? h : h, c[1]); G.add(new T.Mesh(q, md)); }
     }
-    this.kr.add(G);
-    const e = document.createElement("button"); e.type = "button"; e.className = "titik t-" + d.t + (d.v ? " cek" : ""); e.setAttribute("aria-label", "Kerusakan nomor " + d.no + ", " + d.j);
+    kr.add(G); if (this.semua) { ps.applyMatrix4(g.matrixWorld); n = n.clone().transformDirection(g.matrixWorld); }
+    const e = document.createElement("button"); e.type = "button"; e.className = "titik t-" + d.t + (d.v ? " cek" : ""); e.setAttribute("aria-label", "Kerusakan nomor " + d.no + (this.semua ? " pada " + b.n : "") + ", " + d.j);
     e.innerHTML = '<span class="no">' + d.no + "</span>" + (d.f.length ? '<img alt="" loading="lazy" src="foto/kecil/' + d.f[0] + '.jpg">' : "");
     e.onclick = (ev) => { ev.stopPropagation(); this.onPilih && this.onPilih(d); }; this.lapisan.appendChild(e);
-    this.titik.push({ d, ps, n, e, G, berat: { berat: 3, sedang: 2, ringan: 1 }[d.t] });
+    this.titik.push({ d, b, ps, n, e, G, berat: { berat: 3, sedang: 2, ringan: 1 }[d.t] });
   };
   P.pita = function (G, V, n, w, mt) { // pita datar mengikuti garis
     const p = [];
@@ -292,9 +305,9 @@
     const U = this.titik.map((t) => {
       v.copy(t.ps).project(this.k); const ke = this.k.position.clone().sub(t.ps);
       const hadap = t.d.w === "dinding" ? ke.normalize().dot(t.n) > 0.05 : true;
-      return { t, x: ((v.x + 1) / 2) * L, y: ((1 - v.y) / 2) * H, ok: v.z < 1 && v.x > -1.02 && v.x < 1.02 && v.y > -1.02 && v.y < 1.02 && !t.sembunyi, hadap, j: this.k.position.distanceTo(t.ps) };
+      return { t, x: ((v.x + 1) / 2) * L, y: ((1 - v.y) / 2) * H, ok: v.z < 1 && v.x > -1.02 && v.x < 1.02 && v.y > -1.02 && v.y < 1.02 && !t.sembunyi && this.kel[this.B.indexOf(t.b)].visible, hadap, j: this.k.position.distanceTo(t.ps) };
     }).sort((a, b) => (b.t.d === this.pilih) - (a.t.d === this.pilih) || b.hadap - a.hadap || b.t.berat - a.t.berat || a.j - b.j);
-    const s = 52;
+    const s = this.semua ? 38 : 52; this.lapisan.classList.toggle("semua", !!this.semua);
     for (const q of U) {
       const st = q.t.e.style, pil = q.t.d === this.pilih; if (!q.ok) { st.display = "none"; continue; }
       let besar = foto && q.t.d.f.length && (q.hadap || pil);
@@ -303,6 +316,15 @@
       st.display = ""; st.transform = "translate(" + q.x.toFixed(1) + "px," + q.y.toFixed(1) + "px)";
       q.t.e.classList.toggle("besar", !!besar); q.t.e.classList.toggle("balik", !q.hadap && !pil); q.t.e.classList.toggle("aktif", pil);
       st.zIndex = pil ? 9999 : (besar ? 4000 : 1000) + Math.round(2000 / (q.j + 1));
+    }
+    // nama gedung; yang bertumpuk digeser ke atas
+    const N = this.nama.map((q) => { v.copy(q.ps).project(this.k); return { q, x: ((v.x + 1) / 2) * L, y: ((1 - v.y) / 2) * H, ok: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && !this.pilih }; }).sort((a, b) => b.y - a.y), ada = [];
+    for (const n of N) {
+      const st = n.q.e.style; st.display = n.ok ? "" : "none"; if (!n.ok) continue;
+      const w = n.q.e.offsetWidth, h = n.q.e.offsetHeight; let k = 0, t;
+      while (k++ < 9 && (t = ada.find((p) => Math.abs(p.x - n.x) < (p.w + w) / 2 + 3 && Math.abs(p.y - n.y) < h + 2))) n.y = t.y - h - 3;
+      n.x = Math.min(L - w / 2 - 4, Math.max(w / 2 + 4, n.x));
+      ada.push({ x: n.x, y: n.y, w }); st.transform = "translate(" + n.x.toFixed(1) + "px," + n.y.toFixed(1) + "px) translate(-50%,-50%)";
     }
   };
 
@@ -321,11 +343,23 @@
     let sx = 0, sy = 0; const cx = (K.x0 + K.x1) / 2, cy = (K.y0 + K.y1) / 2;
     this.titik.forEach((t) => { if (t.d.w !== "dinding") return; const dx = t.ps.x - cx, dy = t.ps.z - cy; if (t.n.x * dx + t.n.z * dy > 0) { sx += t.n.x * t.berat; sy += t.n.z * t.berat; } });
     let a = lx >= ly ? [0.45, sy < 0 ? -1 : 1] : [sx < 0 ? -1 : 1, 0.45]; if (this.b.skirt) a = [-0.62, -1];
-    const n = Math.hypot(...a), ar = new T.Vector3((a[0] / n) * 0.86, 0.46, (a[1] / n) * 0.86), H = this.b.skirt ? 24 : this.b.T + Math.max(0, ...this.b.R.map((R) => atapInfo(this.b, R).naik));
+    if (this.semua) a = [0.18, 1]; // utara di atas, seperti pada peta
+    const n = Math.hypot(...a), tg0 = this.semua ? 0.74 : 0.46, dt = Math.sqrt(1 - tg0 * tg0) * (this.semua ? 1 : 0.969), ar = new T.Vector3((a[0] / n) * dt, tg0, (a[1] / n) * dt), H = this.b.skirt ? 24 : Math.max(...this.B.map((b) => b.T + Math.max(0, ...b.R.map((R) => atapInfo(b, R).naik))));
     // jarak kamera terdekat yang masih memuat seluruh gedung
-    const c = new T.PerspectiveCamera(this.k.fov, this.k.aspect, 0.1, 2000), sd = []; for (const x of [K.x0, K.x1]) for (const y of [0, H]) for (const z of [K.y0, K.y1]) sd.push(new T.Vector3(x, y, z));
+    const c = new T.PerspectiveCamera(this.k.fov, this.k.aspect, 0.1, 2000), sd = [];
+    if (this.semua) this.B.forEach((b, i) => b.R.forEach((R) => { const [x0, z0, x1, z1] = R.r, e = R.e || [0, 0, 0, 0]; for (const x of [x0 - e[0] - 1, x1 + e[2] + 1]) for (const y of [0, b.T]) for (const z of [z0 - e[1] - 1, z1 + e[3] + 1]) sd.push(new T.Vector3(x, y, z).applyMatrix4(this.kel[i].matrixWorld)); }));
+    else for (const x of [K.x0, K.x1]) for (const y of [0, H]) for (const z of [K.y0, K.y1]) sd.push(new T.Vector3(x, y, z));
     const tg = new T.Vector3(cx, H * 0.4, cy); let j = D * 0.3;
     for (; j < D * 4; j *= 1.04) { c.position.copy(tg).addScaledVector(ar, j); c.lookAt(tg); c.updateMatrixWorld(); if (sd.every((q) => { const v = q.clone().project(c); return v.z < 1 && Math.abs(v.x) < 0.88 && Math.abs(v.y) < 0.8; })) break; }
+    if (this.semua) { // geser ke tengah layar lalu dekatkan
+      const kanan = new T.Vector3(ar.z, 0, -ar.x).normalize(), muka = new T.Vector3(-ar.x, 0, -ar.z).normalize(), lihat = () => { c.position.copy(tg).addScaledVector(ar, j); c.lookAt(tg); c.updateMatrixWorld(); const X = [], Y = []; sd.forEach((q) => { const v = q.clone().project(c); X.push(v.x); Y.push(v.y); }); return [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)]; };
+      const al = document.querySelector(".alat"), at = al ? al.offsetTop + al.offsetHeight + 26 : 0, bw = 56, th = this.tinggi, sela = (2 * (th - at - bw)) / th, geser = (at - bw) / th; // ruang bebas di antara tombol atas dan bawah
+      const tt = Math.tan(((this.k.fov / 2) * Math.PI) / 180);
+      for (let i = 0; i < 12; i++) {
+        const b = lihat(); tg.addScaledVector(kanan, ((b[0] + b[1]) / 2) * j * tt * this.k.aspect).addScaledVector(muka, (((b[2] + b[3]) / 2 + geser) * j * tt) / tg0);
+        const q = lihat(); j *= Math.min(1.25, Math.max(0.8, Math.max((q[1] - q[0]) / 1.76, (q[3] - q[2]) / sela)));
+      }
+    }
     this.terbang(tg.clone().addScaledVector(ar, j), tg, true);
   };
   P.jarak = function (d) { const X = d.g.P.map((p) => p[0]), Y = d.g.P.map((p) => p[1]); return Math.max(4.5, Math.hypot(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)) * 1.5); };
@@ -333,39 +367,51 @@
     this.pilih = d; const t = this.titik.find((q) => q.d === d); if (!t) { this.minta(); return; }
     let pos;
     if (d.w === "dinding") { const j = this.jarak(d); pos = t.ps.clone().add(t.n.clone().multiplyScalar(j)); pos.y = Math.max(1.2, t.ps.y + 0.9); pos.add(new T.Vector3(t.n.z, 0, -t.n.x).multiplyScalar(1.4)); }
-    else pos = t.ps.clone().add(new T.Vector3(5, d.k === "Plafon" ? 9 : 5, 7).multiplyScalar(Math.max(1, this.jarak(d) / 9)));
-    this.tembus = true; this.modeAtap(this.modeA); this.sembul(t); this.terbang(pos, t.ps.clone());
+    else pos = t.ps.clone().add(new T.Vector3(5, d.k === "Plafon" ? 9 : 5, 7).applyQuaternion(this.kel[this.B.indexOf(t.b)].quaternion).multiplyScalar(Math.max(1, this.jarak(d) / 9)));
+    this.tembus = true; this.modeAtap(this.modeA); this.sembul(t); this.singkirkan(t, pos); this.terbang(pos, t.ps.clone());
+  };
+  // gedung lain yang menghalangi pandangan disembunyikan selama satu kerusakan dilihat
+  P.singkirkan = function (t, pos) {
+    const ar = t.ps.clone().sub(pos), rj = ar.length(), rc = new T.Raycaster(pos, ar.normalize(), 0, rj);
+    this.kel.forEach((q, i) => {
+      const b = this.B[i]; if (b === t.b) return; const p = q.worldToLocal(pos.clone());
+      const dalam = b.R.some(({ r, e }) => { const o = e || [0, 0, 0, 0]; return p.x > r[0] - o[0] - 1.5 && p.x < r[2] + o[2] + 1.5 && p.z > r[1] - o[1] - 1.5 && p.z < r[3] + o[3] + 1.5; }) && p.y < b.T + 6;
+      const M = []; q.traverse((x) => { if (x.isMesh) M.push(x); });
+      if (dalam || rc.intersectObjects(M, false).length) q.visible = false;
+    });
   };
   // dinding yang menghalangi pandangan dibuat tembus
   P.sembul = function (t) {
+    (this.kel || []).forEach((q) => (q.visible = true));
     this.g.traverse((x) => { if (x.userData.asli) { x.material.dispose(); x.material = x.userData.asli; x.userData.asli = null; } });
     if (!t || t.d.w !== "dinding") return;
     const ps = t.ps.clone().add(t.n.clone().multiplyScalar(this.jarak(t.d))); ps.y = Math.max(1.2, t.ps.y + 0.9); ps.add(new T.Vector3(t.n.z, 0, -t.n.x).multiplyScalar(1.4));
     const ar = t.ps.clone().sub(ps), rj = ar.length(), rc = new T.Raycaster(ps, ar.normalize(), 0, rj - 0.2);
-    const obj = this.g.children.filter((x) => x.userData.dinding !== undefined && x.userData.dinding !== t.d.wi);
+    const obj = this.kel.flatMap((q) => q.children).filter((x) => x.userData.dinding !== undefined && !(x.userData.gd === t.b && x.userData.dinding === t.d.wi));
     rc.intersectObjects(obj).forEach((h) => this.bening(h.object));
     // titik kamera di luar ruang: dinding di sekitar garis pandang ikut dibuka
-    obj.forEach((o) => { o.geometry.boundingBox || o.geometry.computeBoundingBox(); if (o.geometry.boundingBox.clone().expandByScalar(0.6).containsPoint(ps)) this.bening(o); });
+    obj.forEach((o) => { o.geometry.boundingBox || o.geometry.computeBoundingBox(); if (o.geometry.boundingBox.clone().expandByScalar(0.6).containsPoint(o.worldToLocal(ps.clone()))) this.bening(o); });
   };
   P.bening = function (o) { if (o.userData.asli) return; o.userData.asli = o.material; o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.15; o.material.depthWrite = false; };
   P.lepas = function () { this.pilih = null; this.tembus = false; this.sembul(null); this.modeAtap(this.modeA); };
 
   P.modeAtap = function (m) { // tampil | tembus | buka
-    this.modeA = m; if (!this.atap) { this.minta(); return; }
+    this.modeA = m;
     const o = m === "buka" ? 0 : m === "tembus" || this.tembus ? 0.13 : 1;
-    this.atap.visible = o > 0;
-    this.atap.traverse((x) => { if (x.material) { x.material.transparent = true; x.material.opacity = x.isLine ? Math.min(0.35, o) : o; x.material.depthWrite = o === 1; } if (x.isMesh) x.castShadow = o === 1; });
+    for (const A of this.atap || []) { A.visible = o > 0;
+    A.traverse((x) => { if (x.material) { x.material.transparent = true; x.material.opacity = x.isLine ? Math.min(0.35, o) : o; x.material.depthWrite = o === 1; } if (x.isMesh) x.castShadow = o === 1; }); }
     this.minta();
   };
 
   P.sentuh = function (e) { // memilih tempat pada gedung untuk laporan baru
     const b = this.el.getBoundingClientRect(), rc = new T.Raycaster();
     rc.setFromCamera(new T.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), this.k);
-    const h = rc.intersectObjects([...this.g.children.filter((x) => x.isMesh), ...(this.atap && this.atap.visible && this.modeA === "tampil" ? this.atap.children.filter((x) => x.isMesh) : [])], false)[0]; if (!h || h.point.y < -0.2) return;
-    const c = [h.point.x, h.point.y, h.point.z].map((v) => +v.toFixed(2)); this.tandai(c); this.onTempat(c);
+    const h = rc.intersectObjects(this.kel.flatMap((q) => [...q.children.filter((x) => x.isMesh), ...(this.modeA === "tampil" ? q.children.filter((x) => x.name === "atap").flatMap((A) => A.children.filter((x) => x.isMesh)) : [])]), false)[0]; if (!h) return;
+    // letak disimpan menurut denah gedungnya sendiri
+    let q = h.object; while (!this.kel.includes(q)) q = q.parent; const c = q.worldToLocal(h.point.clone()); this.tandai(h.point.toArray()); this.onTempat([c.x, c.y, c.z].map((v) => +v.toFixed(2)), this.kel.indexOf(q));
   };
   P.tandai = function (c) {
     if (this.tnd) this.g.remove(this.tnd); this.tnd = null; if (c) { this.tnd = new T.Mesh(new T.SphereGeometry(0.18, 20, 14), new T.MeshBasicMaterial({ color: 0x6b3fa0 })); this.tnd.position.set(...c); this.g.add(this.tnd); } this.minta();
   };
-  window.Penampil3D = Penampil;
+  Penampil.bahan = bahan; window.Penampil3D = Penampil;
 })();

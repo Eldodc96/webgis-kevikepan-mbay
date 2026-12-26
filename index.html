@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Peta Kerusakan Bangunan Kevikepan Mbay</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="css/gaya.css">
+<link rel="stylesheet" href="css/gaya.css?v=6">
 </head>
 <body>
 <div id="beranda">
@@ -21,7 +21,22 @@
     </div>
     <ul id="lokasi"></ul>
   </aside>
-  <main id="peta" aria-label="Peta lokasi"></main>
+  <main id="wadah">
+    <div class="alat" id="p-mode">
+      <div class="pilihan" role="group" aria-label="Jenis peta"><button type="button" data-p="2d" aria-pressed="false">Peta</button><button type="button" data-p="3d" aria-pressed="true">Peta 3D</button></div>
+      <div class="pilihan" id="p-gaya" role="group" aria-label="Latar peta 3D" hidden><button type="button" data-g="citra" aria-pressed="true">Citra satelit</button><button type="button" data-g="denah" aria-pressed="false">Denah</button></div>
+      <div class="pilihan" id="p-isi" role="group" aria-label="Isi peta 3D" hidden><button type="button" data-i="rusak" aria-pressed="true">Kerusakan</button><button type="button" data-i="pohon" aria-pressed="true">Pohon</button></div>
+      <button type="button" id="p-utuh" hidden>Semua lokasi</button>
+    </div>
+    <div id="peta" role="region" aria-label="Peta lokasi"></div>
+    <div id="area" role="region" aria-label="Peta 3D" hidden>
+      <div class="kanvas3d"></div>
+      <div class="label3d"></div>
+      <div class="kartu3d" hidden></div>
+      <p class="ket3d"><span><i style="background:#2a6f92"></i>Gedung yang disurvei</span><span><i style="background:#b0b4b2"></i>Bangunan sekitar (tinggi perkiraan)</span><span class="rs"><i style="background:#2f9be0"></i>Ringan</span><span class="rs"><i style="background:#e07a10"></i>Sedang</span><span class="rs"><i style="background:#c01f2e"></i>Berat</span><span class="rs"><i class="cincin"></i>Di dalam ruangan</span></p>
+      <p class="tunggu3d" role="status">Memuat peta 3D</p>
+    </div>
+  </main>
 </div>
 
 <div id="rinci" hidden>
@@ -39,6 +54,8 @@
       </div>
       <button type="button" id="a-foto" aria-pressed="true">Foto</button>
       <button type="button" id="a-awal">Tampak utuh</button>
+      <button type="button" id="a-semua" aria-pressed="false" hidden>Seluruh gedung</button>
+      <button type="button" id="a-area">Area sekitar</button>
     </div>
     <div class="tingkat" id="a-tingkat" role="group" aria-label="Tingkat kerusakan"></div>
     <p id="petunjuk" role="status"></p>
@@ -69,7 +86,9 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="data/data.js"></script>
-<script src="js/bangunan3d.js"></script>
-<script src="js/app.js"></script>
+<script src="data/letak.js"></script>
+<script src="data/batas.js"></script>
+<script src="js/bangunan3d.js?v=3"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>
